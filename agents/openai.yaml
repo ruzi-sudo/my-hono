@@ -1,0 +1,4 @@
+interface:
+  display_name: "My Hono"
+  short_description: "Hono 后端项目结构与 Drizzle 开发规范"
+  default_prompt: "使用 $my-hono 按项目约定设计或实现 Hono 后端模块。"
