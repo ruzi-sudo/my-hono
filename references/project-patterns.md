@@ -1,6 +1,6 @@
-# Project Pattern Notes
+# Project Pattern Notes (Admin Template)
 
-This reference records the current Admin Template implementation. It is descriptive only: do not migrate the current project structure just because the target skill layout is different.
+This reference records the existing Admin Template repository layout. It is descriptive only: do not migrate existing directories just to match the target skill layout. For target coding patterns, see [rest-api-standards.md](rest-api-standards.md), [routing-and-validation.md](routing-and-validation.md), [drizzle-and-transactions.md](drizzle-and-transactions.md), and [auth-errors-and-audit.md](auth-errors-and-audit.md).
 
 ## Current Project Map
 
@@ -18,85 +18,27 @@ apps/server/src/
 └── common/*.ts
 ```
 
-The current repository keeps many domain services in `apps/server/src/service`: `auth`, `billing`, `dashboard`, `menu`, `monitor`, `role`, `tenant`, `upstream`, and `user`. Preserve this during scoped work. The target convention for new applications is `src/routes/<module>/<module>.service.ts` for route-private logic and `src/service` for reusable cross-route services.
+- Existing domains keep services in `apps/server/src/service`: `auth`, `billing`, `dashboard`, `menu`, `monitor`, `role`, `tenant`, `upstream`, and `user`. Preserve these paths during scoped work.
+- Existing schema files in older modules use the plural `*.schemas.ts`; do not rename them during unrelated changes.
+- For new modules, prefer `src/routes/<module>/<module>.service.ts` and `<module>.schema.ts`.
 
-## Entrypoint
+## Entrypoint & Environment
 
-`bootstrap.ts` imports `@/env`, the assembled `app`, and shared background services, starts the Redis credential expiration listener and upstream-config reload, and calls `serve({ fetch: app.fetch, port })` from `@hono/node-server`.
+- `bootstrap.ts` imports `@/env`, the assembled `app`, and background listeners (Redis credential expiration and upstream-config reload), then starts `@hono/node-server`.
+- `env.ts` resolves `dev`, `stg`, or `prod`, loads the nearest `.env.<appEnv>`, and exposes MySQL/Redis configuration. Reuse this loader instead of adding another env abstraction.
 
-`env.ts` resolves `dev`, `stg`, or `prod`, loads the nearest `.env.<appEnv>`, and exposes MySQL/Redis configuration. Use the existing loader instead of adding a second environment abstraction.
+## App Assembly & Legacy Route Notes
 
-## App Assembly
+- `routes/app.route.ts` creates `new OpenAPIHono().basePath('/api')` (or `/api/v1` for versioned routes), registering CORS, diagnostic `logMiddleware`, public auth routes, protected admin routes, tenant-auth Sumsub provider routes, `404` / error handlers, and Scalar/OpenAPI docs.
+- Monitor endpoints intentionally use auth without `systemLogMiddleware` to avoid recursive system-log writes. Preserve this when adding monitor APIs.
+- Older handlers rely on `OpenAPIHono`'s validation hook rather than `@hono/standard-validator`. For new modules, use `sValidator` + Zod as documented in [routing-and-validation.md](routing-and-validation.md).
 
-`routes/app.route.ts` creates `new OpenAPIHono().basePath('/api')`. It registers CORS, the diagnostic `logMiddleware`, public auth routes, then protected user/role/menu/monitor/dashboard/tenant/upstream/billing routes. Provider-facing Sumsub routes use tenant access-key authentication. It ends with not-found, error handling, and Scalar/OpenAPI setup.
+## Database & Deployment Notes
 
-The app registers middleware by path before mounting handler apps. Monitor endpoints intentionally use auth without system audit middleware to avoid recursive system-log creation. Preserve this property when adding monitor APIs.
+- `docker/init.sql` owns initial table DDL and seed/menu data. `getDb()` lazily creates the database if missing, but does **not** run table migrations.
+- Existing join tables (`role-page`, `user-role`, etc.) define unique indexes but generally omit foreign-key cascades; deletion services must remove child/join rows explicitly inside a transaction (use the existing settlement service as a multi-table transaction reference).
 
-## Route Files
+## Error & Legacy Migration Notes
 
-Current auth routes import schemas and `ErrorResponseSchema`, then define `createRoute` declarations. Current handlers create an `OpenAPIHono` with the shared validation hook and use `route.openapi(routeDefinition, handler)`. This is the current project's legacy implementation, not the preferred validation pattern for new modules. Existing files use the plural `*.schemas.ts`; do not rename them during unrelated work.
-
-For new modules, validate with `@hono/standard-validator` and Zod:
-
-```ts
-import * as z from 'zod';
-import { sValidator } from '@hono/standard-validator';
-
-// src/routes/author/author.schema.ts
-
-const schema = z.object({
-  name: z.string(),
-  age: z.number(),
-});
-
-app.post('/author', sValidator('json', schema), c => {
-  const data = c.req.valid('json');
-  return c.json({
-    success: true,
-    message: `${data.name} is ${data.age}`,
-  });
-});
-```
-
-Keep `createRoute`/OpenAPI definitions when generated API documentation is required. Reuse the same Zod schema in the route declaration where supported, but keep `sValidator` as the runtime request-validation middleware.
-
-The target route-local service is imported like this:
-
-```ts
-import * as moduleService from './module.service';
-import * as routes from './module.routes';
-
-route.openapi(routes.list, async c => {
-  const body = c.req.valid('json');
-  const data = await moduleService.list(body);
-  return c.json({ code: 0, message: '操作成功', data });
-});
-```
-
-## Drizzle
-
-`db/index.ts` creates a `mysql2/promise` pool lazily and returns `drizzle(pool, { schema, mode: 'default' })`. `db/schema/index.ts` re-exports every schema module so services import from `@/db/schema`.
-
-Schema modules use `mysqlTable` with typed MySQL columns, defaults, indexes, and unique indexes. Existing join tables such as role-page and user-role have uniqueness indexes but generally do not declare foreign-key cascades. Deletion services therefore remove relationships explicitly.
-
-The repository includes `docker/init.sql` for table creation and seed data. `getDb()` creates the database if missing, but it does not create all tables. Keep table DDL and seed changes deliberate and review deployment behavior.
-
-## Common Database Patterns
-
-List services build a `conditions` array, combine it with `and(...conditions)`, count rows, then query with `orderBy`, `limit`, and `offset`. They map database rows into API DTOs and normalize nullable values.
-
-Create services check unique business fields before insert, hash passwords with `bcryptjs` where relevant, and use `insertId` or `$returningId()`. Update services check existence, validate uniqueness, build a partial update object, and set `updatedAt`. Delete services validate existence and clean all join/cache/detail records.
-
-Use `inArray` for validated batch IDs. Do not build `IN (...)` strings manually. Use a transaction when the database must not be left half-updated; use the existing settlement service as the reference for multi-table atomic operations.
-
-## Error Handling
-
-`common/exception.ts` defines `ApiException`, `UnauthorizedException`, and `ParamsException`. `middlewares/error.ts` maps `ApiException` to `{ code, message, data: {} }`, maps JWT errors to `10002`, and returns a generic 500 for unknown errors.
-
-Several existing handlers catch plain service error objects and map `err.code`, `err.message`, and `err.status`. Follow that pattern if a service uses plain objects, or convert the service to `ApiException` for centralized handling. Never let a known validation/business failure become a generic 500.
-
-## Security and Audit
-
-`authMiddleware` verifies the Bearer JWT and checks that the access token remains online in Redis before setting `c.set('user', payload)`. `tenantAuthMiddleware` handles a different access-key trust boundary. Route middleware is not a replacement for service-level authorization or ownership checks.
-
-`systemLog.ts` records request/response metadata and uses a main system log plus detail rows. It must redact credentials and skip recursive log-reader paths. If parent logs are removed, detail rows must be removed in the same operation.
+- Standardize `common/exception.ts` and `middlewares/error.ts` on typed HTTP exceptions and standard `4xx`/`5xx` HTTP status codes as specified in [auth-errors-and-audit.md](auth-errors-and-audit.md).
+- When touching legacy services that throw plain error objects or return custom `1000+` numeric error codes, migrate them to typed HTTP exceptions (`400`, `401`, `403`, `404`, `409`, `422`, `500`) instead of propagating `1000+` codes or HTTP `200` errors.
