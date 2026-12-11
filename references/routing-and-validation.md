@@ -60,7 +60,7 @@ export const create = createRoute({
 
 Keep all request-validation schemas in the route module's `<module>.schema.ts`. Never place request schemas in `app.route.ts`, global router files, shared services, or database schema files.
 
-Normalize empty query/form values before coercion and always bound user input:
+Normalize empty query/form values before coercion, bound user input, and attach a concrete `.describe(...)` to **every request field and error field (max 50 characters per description)**:
 
 ```ts
 import * as z from 'zod';
@@ -71,16 +71,41 @@ const optionalNumber = z.preprocess(
 );
 
 export const ListQuerySchema = z.object({
-  q: z.string().trim().max(100).optional(),
-  status: optionalNumber,
-  sort: z.string().optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  q: z.string().trim().max(100).optional().describe('Search keyword'),
+  status: optionalNumber.describe('Record status filter'),
+  sort: z.string().optional().describe('Sort field and order (e.g. createdAt,desc)'),
+  page: z.coerce.number().int().min(1).default(1).describe('Page number, starts at 1'),
+  limit: z.coerce.number().int().min(1).max(100).default(20).describe('Items per page (1-100)'),
 });
 
 export const CreateAuthorSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  age: z.number().int().min(0).max(150),
+  name: z.string().trim().min(1).max(100).describe('Author display name'),
+  age: z.number().int().min(0).max(150).describe('Author age in years'),
+});
+
+export const ErrorResponseSchema = z.object({
+  error: z
+    .object({
+      code: z.string().describe('Machine-readable error code'),
+      message: z.string().describe('Human-readable error summary'),
+      details: z
+        .array(
+          z.object({
+            field: z.string().describe('Request field name that failed validation'),
+            message: z.string().describe('Reason the field failed validation'),
+          }),
+        )
+        .optional()
+        .describe('Field-level validation error list'),
+    })
+    .describe('Error payload container'),
+  meta: z
+    .object({
+      timestamp: z.string().describe('ISO 8601 UTC response timestamp'),
+      requestId: z.string().describe('Unique request trace identifier'),
+    })
+    .optional()
+    .describe('Optional error metadata'),
 });
 ```
 
@@ -99,6 +124,7 @@ app.post('/authors', sValidator('json', CreateAuthorSchema), async c => {
 ```
 
 - Apply the same `sValidator(target, schema)` pattern for `query`, `param`, `header`, `form`, and `cookie`.
+- Every request field (query, param, body, header) and every error response field MUST carry a concrete, specific description (`.describe(...)` or OpenAPI `description`), strictly **<= 50 characters**. Do not omit field descriptions or write vague/overlong prose.
 - Always read validated input via `c.req.valid(target)`. Do not call `c.req.json()` when `sValidator` is attached.
 - Return validation failures with HTTP `400` or `422` and structured field-level `error.details`.
 - Do not rely on permissive schemas for security-sensitive fields; always validate permissions and ownership in the service layer.

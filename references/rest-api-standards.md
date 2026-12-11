@@ -160,6 +160,22 @@ Standard `error.code` values by HTTP status:
 | `500` | `INTERNAL_ERROR` |
 | `503` | `SERVICE_UNAVAILABLE` |
 
+### Field Description Rule (Request & Error Schemas)
+
+- **Mandatory concrete descriptions**: Every request field (`query`, `param`, `body`, `header`) and every error response field (`error.*`, `error.details[].*`, `meta.*`) MUST define a concrete field explanation via Zod `.describe(...)` / OpenAPI `description`.
+- **Length limit**: Each field description must be concise and **must not exceed 50 characters**.
+
+| Error Field | Description (<= 50 chars) |
+|---|---|
+| `error` | Error payload container |
+| `error.code` | Machine-readable error code |
+| `error.message` | Human-readable error summary |
+| `error.details` | Field-level validation error list |
+| `error.details[].field` | Request field name that failed validation |
+| `error.details[].message` | Reason the field failed validation |
+| `meta.timestamp` | ISO 8601 UTC response timestamp |
+| `meta.requestId` | Unique request trace identifier |
+
 ## Versioning, Security & Rate Limiting
 
 - **API Versioning**: Prefer URL path versioning (`/api/v1/users`, `/api/v2/users`). Avoid query-parameter versioning (`?version=1`). Never break backward compatibility without a new version.
@@ -188,14 +204,14 @@ import { sValidator } from '@hono/standard-validator';
 const app = new Hono().basePath('/api/v1');
 
 const ListUsersQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  page: z.coerce.number().int().min(1).default(1).describe('Page number, starts at 1'),
+  limit: z.coerce.number().int().min(1).max(100).default(20).describe('Items per page (1-100)'),
 });
 
 const CreateUserSchema = z.object({
-  email: z.email(),
-  firstName: z.string().trim().min(1).max(80),
-  lastName: z.string().trim().min(1).max(80),
+  email: z.email().describe('User email address'),
+  firstName: z.string().trim().min(1).max(80).describe('User first name'),
+  lastName: z.string().trim().min(1).max(80).describe('User last name'),
 });
 
 app.get('/users', sValidator('query', ListUsersQuerySchema), async c => {
@@ -245,5 +261,5 @@ app.delete('/users/:id', async c => {
 
 ## Quick Checklist
 
-- **DO**: Use plural nouns; return accurate HTTP status codes (`200`/`201`/`204`/`4xx`/`5xx`); paginate collections; support filtering & sorting; version breaking changes; document with OpenAPI; use HTTPS; implement rate limiting; return clear error messages; use ISO 8601 timestamps.
-- **DON'T**: Put verbs in URLs; return `200` for errors; use `1000+` custom numeric error codes; nest resources beyond 2 levels; expose internal IDs unnecessarily or leak sensitive data; skip authentication/authorization.
+- **DO**: Use plural nouns; return accurate HTTP status codes (`200`/`201`/`204`/`4xx`/`5xx`); paginate collections; support filtering & sorting; version breaking changes; document with OpenAPI; describe every request & error field concisely (`<= 50` chars); use HTTPS; implement rate limiting; return clear error messages; use ISO 8601 timestamps.
+- **DON'T**: Put verbs in URLs; return `200` for errors; use `1000+` custom numeric error codes; omit request/error field descriptions or exceed 50 characters; nest resources beyond 2 levels; expose internal IDs unnecessarily or leak sensitive data; skip authentication/authorization.
