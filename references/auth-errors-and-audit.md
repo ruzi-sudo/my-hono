@@ -34,6 +34,7 @@ Global error handler rules:
 3. Map unmatched routes in `app.notFound(...)` to HTTP `404` (`NOT_FOUND`).
 4. Map unknown/unhandled errors to HTTP `500` (`INTERNAL_ERROR`) with a safe generic message — never leak stack traces, SQL queries, or secrets to clients.
 5. **Never return HTTP `200` for errors, and never emit arbitrary numeric error codes `>= 1000`.**
+6. **English-only error payloads**: Write all `error.message`, `error.details[].message`, and fallback error responses in English unless explicitly required otherwise — never return Chinese text.
 
 ## Audit Logging and Redaction
 

@@ -76,7 +76,7 @@ Server Errors:
 
 ## Response Formats
 
-Use ISO 8601 UTC timestamps (`2025-01-15T10:30:00Z`). Never expose raw database rows, internal-only columns, or sensitive credentials.
+Use ISO 8601 UTC timestamps (`2025-01-15T10:30:00Z`). Never expose raw database rows, internal-only columns, or sensitive credentials. **Language**: Unless explicitly requested otherwise, all API response payloads, status/error messages, validation details, and schema descriptions MUST be in English — never return Chinese text.
 
 ### Single Resource (`200 OK` / `201 Created`)
 
@@ -261,5 +261,5 @@ app.delete('/users/:id', async c => {
 
 ## Quick Checklist
 
-- **DO**: Use plural nouns; return accurate HTTP status codes (`200`/`201`/`204`/`4xx`/`5xx`); paginate collections; support filtering & sorting; version breaking changes; document with OpenAPI; describe every request & error field concisely (`<= 50` chars); use HTTPS; implement rate limiting; return clear error messages; use ISO 8601 timestamps.
-- **DON'T**: Put verbs in URLs; return `200` for errors; use `1000+` custom numeric error codes; omit request/error field descriptions or exceed 50 characters; nest resources beyond 2 levels; expose internal IDs unnecessarily or leak sensitive data; skip authentication/authorization.
+- **DO**: Use plural nouns; return accurate HTTP status codes (`200`/`201`/`204`/`4xx`/`5xx`); write all API responses, error messages, and error details in English; paginate collections; support filtering & sorting; version breaking changes; document with OpenAPI; describe every request & error field concisely (`<= 50` chars); use HTTPS; implement rate limiting; return clear error messages; use ISO 8601 timestamps.
+- **DON'T**: Put verbs in URLs; return `200` for errors; use `1000+` custom numeric error codes; return Chinese in API responses or error details (unless explicitly requested); omit request/error field descriptions or exceed 50 characters; nest resources beyond 2 levels; expose internal IDs unnecessarily or leak sensitive data; skip authentication/authorization.
