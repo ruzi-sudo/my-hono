@@ -76,7 +76,7 @@ Server Errors:
 
 ## Response Formats
 
-Use ISO 8601 UTC timestamps (`2025-01-15T10:30:00Z`). Never expose raw database rows, internal-only columns, or sensitive credentials. **Language**: Unless explicitly requested otherwise, all API response payloads, status/error messages, validation details, and schema descriptions MUST be in English — never return Chinese text.
+Use ISO 8601 UTC timestamps (`2025-01-15T10:30:00Z`). Never expose raw database rows, internal-only columns, or sensitive credentials. **No extra wrapper fields**: Do NOT add `meta` (e.g., `timestamp`, `version`, `requestId`), `links`, or other unrequested metadata/config fields to responses unless explicitly required. **Language**: Unless explicitly requested otherwise, all API response payloads, status/error messages, validation details, and schema descriptions MUST be in English — never return Chinese text.
 
 ### Single Resource (`200 OK` / `201 Created`)
 
@@ -87,10 +87,6 @@ Use ISO 8601 UTC timestamps (`2025-01-15T10:30:00Z`). Never expose raw database 
     "email": "user@example.com",
     "firstName": "John",
     "createdAt": "2025-01-15T10:30:00Z"
-  },
-  "meta": {
-    "timestamp": "2025-01-15T10:30:00Z",
-    "version": "1.0"
   }
 }
 ```
@@ -114,13 +110,6 @@ Return items directly in `data` (do not nest `{ data: { list: [] } }`):
     "totalPages": 8,
     "hasNext": true,
     "hasPrev": true
-  },
-  "links": {
-    "self": "/api/v1/products?page=2&limit=20",
-    "first": "/api/v1/products?page=1&limit=20",
-    "prev": "/api/v1/products?page=1&limit=20",
-    "next": "/api/v1/products?page=3&limit=20",
-    "last": "/api/v1/products?page=8&limit=20"
   }
 }
 ```
@@ -138,10 +127,6 @@ Pair the standard HTTP status code with a structured JSON error body:
       { "field": "email", "message": "Email format is invalid" },
       { "field": "age", "message": "Must be at least 18" }
     ]
-  },
-  "meta": {
-    "timestamp": "2025-01-15T10:30:00Z",
-    "requestId": "abc-123-def"
   }
 }
 ```
@@ -162,7 +147,7 @@ Standard `error.code` values by HTTP status:
 
 ### Field Description Rule (Request & Error Schemas)
 
-- **Mandatory concrete descriptions**: Every request field (`query`, `param`, `body`, `header`) and every error response field (`error.*`, `error.details[].*`, `meta.*`) MUST define a concrete field explanation via Zod `.describe(...)` / OpenAPI `description`.
+- **Mandatory concrete descriptions**: Every request field (`query`, `param`, `body`, `header`) and every error response field (`error.*`, `error.details[].*`) MUST define a concrete field explanation via Zod `.describe(...)` / OpenAPI `description`.
 - **Length limit**: Each field description must be concise and **must not exceed 50 characters**.
 
 | Error Field | Description (<= 50 chars) |
@@ -173,8 +158,6 @@ Standard `error.code` values by HTTP status:
 | `error.details` | Field-level validation error list |
 | `error.details[].field` | Request field name that failed validation |
 | `error.details[].message` | Reason the field failed validation |
-| `meta.timestamp` | ISO 8601 UTC response timestamp |
-| `meta.requestId` | Unique request trace identifier |
 
 ## Versioning, Security & Rate Limiting
 
@@ -262,4 +245,4 @@ app.delete('/users/:id', async c => {
 ## Quick Checklist
 
 - **DO**: Use plural nouns; return accurate HTTP status codes (`200`/`201`/`204`/`4xx`/`5xx`); write all API responses, error messages, and error details in English; paginate collections; support filtering & sorting; version breaking changes; document with OpenAPI; describe every request & error field concisely (`<= 50` chars); use HTTPS; implement rate limiting; return clear error messages; use ISO 8601 timestamps.
-- **DON'T**: Put verbs in URLs; return `200` for errors; use `1000+` custom numeric error codes; return Chinese in API responses or error details (unless explicitly requested); omit request/error field descriptions or exceed 50 characters; nest resources beyond 2 levels; expose internal IDs unnecessarily or leak sensitive data; skip authentication/authorization.
+- **DON'T**: Put verbs in URLs; return `200` for errors; use `1000+` custom numeric error codes; add `meta` or unrequested metadata/config fields to responses; return Chinese in API responses or error details (unless explicitly requested); omit request/error field descriptions or exceed 50 characters; nest resources beyond 2 levels; expose internal IDs unnecessarily or leak sensitive data; skip authentication/authorization.

@@ -15,7 +15,7 @@ Keep Hono backends modular, RESTful, and consistent. Inspect existing project co
 2. Keep HTTP contracts in route modules and business logic in services (`routes/<module>/<module>.service.ts` for route-private logic; `src/service/` for shared cross-route logic).
 3. Design RESTful routes with plural nouns, standard HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), and at most 2 levels of nesting. Avoid verbs in URLs.
 4. Validate requests with `import * as z from 'zod'` and `sValidator` from `@hono/standard-validator`; read parsed values only via `c.req.valid(...)`. Keep `@hono/zod-openapi` route declarations aligned with schemas, and give every request field and error field a concrete description (`.describe(...)` / OpenAPI `description`) of at most 50 characters.
-5. Use standard HTTP status codes (`200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`, `422`, `429`, `500`, `503`) and RESTful payloads (`{ data }`, `{ data, pagination }`, `{ error: { code, message, details? } }`). **Never return HTTP `200` for errors, and never use arbitrary custom numeric error codes `>= 1000` (such as `10001`-`10004`).** Unless explicitly required otherwise, all API responses, error messages, and error details must be in English — never return Chinese.
+5. Use standard HTTP status codes (`200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`, `422`, `429`, `500`, `503`) and minimal RESTful payloads (`{ data }`, `{ data, pagination }`, `{ error: { code, message, details? } }`). **Never return HTTP `200` for errors, never use arbitrary custom numeric error codes `>= 1000` (such as `10001`-`10004`), and do not add `meta` or other unrequested metadata/config fields to responses unless explicitly required.** Unless explicitly required otherwise, all API responses, error messages, and error details must be in English — never return Chinese.
 6. Enforce authentication (`401`), authorization/ownership (`403`), existence (`404`), uniqueness (`409`), and protected-record rules on the server.
 7. Use Drizzle parameterized expressions instead of string-built SQL, and use `db.transaction` for atomic multi-table writes.
 8. Never log or expose passwords, tokens, secrets, authorization headers, or upstream credentials.
@@ -66,7 +66,7 @@ src/
 
 - [ ] Read `app.route.ts`, target route/schema/service files, and initialization SQL before editing.
 - [ ] Endpoints use plural nouns, semantic HTTP methods, and standard HTTP status codes (no `1000+` codes, no HTTP `200` errors).
-- [ ] Responses use `{ data }`, `{ data, pagination }`, or `{ error: { code, message, details? } }` with ISO 8601 timestamps; all response messages and error details are in English (no Chinese unless explicitly requested).
+- [ ] Responses use minimal `{ data }`, `{ data, pagination }`, or `{ error: { code, message, details? } }` (no `meta` or unrequested config fields) with ISO 8601 timestamps; all response messages and error details are in English (no Chinese unless explicitly requested).
 - [ ] Validation uses route-local Zod schemas + `sValidator`; every request field and error field has a concrete description (<= 50 chars); handlers stay thin and let typed HTTP exceptions flow to the error middleware.
 - [ ] Middleware order is preserved; audit middleware skips recursive log-reader/clearer routes and redacts secrets.
 - [ ] Existence (`404`), conflicts (`409`), permissions (`403`), transactions, and explicit join/detail cleanup are enforced server-side.

@@ -29,7 +29,7 @@ Define typed HTTP exceptions in `src/common/exception.ts` and map them centrally
 
 Global error handler rules:
 
-1. Map known `ApiException` subclasses to their HTTP status code and `{ error: { code, message, details? }, meta: { timestamp, requestId } }`.
+1. Map known `ApiException` subclasses to their HTTP status code and `{ error: { code, message, details? } }`. Do not add `meta` or other unrequested metadata/config fields unless explicitly required.
 2. Map JWT/session verification failures to HTTP `401` (`UNAUTHORIZED`).
 3. Map unmatched routes in `app.notFound(...)` to HTTP `404` (`NOT_FOUND`).
 4. Map unknown/unhandled errors to HTTP `500` (`INTERNAL_ERROR`) with a safe generic message — never leak stack traces, SQL queries, or secrets to clients.
